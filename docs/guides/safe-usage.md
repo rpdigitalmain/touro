@@ -8,12 +8,12 @@ Touro optimizes images in place. By default, same-format optimization replaces a
 
 1. Keep a separate copy of the originals outside the target directory. Start with a small set of representative copies.
 2. Review the target and any project settings you plan to use. Work on a local copy if someone else or a sync service could modify the source files during processing.
-3. Scan the directory you intend to process. Confirm the paths, formats, and exclusions before running optimization.
+3. Replace `<directory>` with the path to your sample copy. Confirm the paths, formats, and exclusions before running optimization.
 
-```sh
-touro scan --no-config ./sample-copy
-touro optimize --no-config ./sample-copy --dry-run --verify
-touro optimize --no-config ./sample-copy --backup --verify
+```text
+touro scan <directory> --no-config
+touro optimize <directory> --no-config --dry-run --verify
+touro optimize <directory> --no-config --backup --verify
 ```
 
 Scan identifies candidates by extension. It leaves decoding, output sizing, and destination checks to the optimization run. If you load project settings, review both `scan` and `optimize` before using the scan listing to check the scope. See the [configuration guide](configuration.md).

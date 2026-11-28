@@ -2,13 +2,21 @@
 
 | Command | Behavior |
 |---|---|
-| `touro [directory]`, `touro optimize [directory]` | Optimize images in place. Set `--format` to convert images. |
-| `touro scan [directory]` | List images by file extension, including their relative paths, formats, and sizes. |
-| `touro compare <image>` | Generate quality variants of one image and preserve the original. |
+| `touro [options] [directory]`, `touro optimize [options] [directory]` | Optimize images in place. Set `--format <format>` to convert images. |
+| `touro scan [options] [directory]` | List images by file extension, including their relative paths, formats, and sizes. |
+| `touro compare [options] <image>` | Generate quality variants of one image and preserve the original. |
 | `touro init` | Create `touro.config.js` in the working directory. An existing file is preserved and the command reports an error. |
-| `touro info` | Show the Touro and Node.js versions, system information, and application paths. |
+| `touro info [options]` | Show the Touro and Node.js versions, system information, and application paths. |
 
-When you omit a target, Touro uses `scan.directory` or `optimize.directory` from the project configuration if set, and otherwise uses the working directory. Both commands accept relative and absolute paths. Quote paths that contain spaces. Use `--` before a directory name that starts with a dash or matches a command, as in `touro -- scan`. See [configuration precedence](../guides/configuration.md#precedence).
+Angle brackets denote required arguments or option values. Square brackets mark optional arguments. Replace placeholders with your own values before running a command. Boolean flags such as `--dry-run` take no value.
+
+When you omit a directory, Touro uses `scan.directory` or `optimize.directory` from the project configuration if set, and otherwise uses the working directory. Touro accepts relative and absolute paths. Quote paths that contain spaces. Use `touro -- <directory>` if the directory name starts with a dash or matches a command. See [configuration precedence](../guides/configuration.md#precedence).
+
+```text
+touro <directory>
+touro --format <format> --quality <number> <directory>
+touro scan <directory> --format <format>
+```
 
 ## Options
 
@@ -34,12 +42,26 @@ When you omit a target, Touro uses `scan.directory` or `optimize.directory` from
 | `-h, --help` | CLI and subcommands | Show help. For example, run `touro scan --help`. |
 | `-v, --version` | CLI | Show the installed Touro version. |
 
+## Accepted values
+
+| Placeholder | Accepted value | Example value |
+|---|---|---|
+| `<directory>` | Directory path suitable for the command or option | |
+| `<image>` | Path to one JPEG, PNG, or WebP image | |
+| `<format>` for optimization or `scan` | One of `jpeg`, `png`, `webp` | `png` |
+| `<format>` for `compare` | One of `jpeg`, `webp` | `webp` |
+| `<number>` | Integer from `1` to `100` | `80` |
+| `<list>` | Comma-separated distinct integers from `1` to `100` | `40,60,80,100` |
+| `<size>` | Positive size in bytes or with `B`, `KB`, or `MB` suffixes. Units are decimal. | `500KB` |
+| `<dimensions>` | Positive integer width and height separated by `x`, in pixels | `1200x800` |
+
 ## Advanced processing
 
-```sh
-touro optimize ./images --dry-run --verify
-touro optimize ./images --format webp --quality 80 --resize 1200x800 --strip-metadata --backup --verify
-touro compare ./photo.jpg --qualities 70,85,100 --max-size 500KB --dry-run
+```text
+touro <directory> --dry-run --verify --backup
+touro <directory> --max-size <size> --resize <dimensions>
+touro optimize <directory> --format <format> --quality <number> --resize <dimensions> --strip-metadata --backup --verify
+touro compare <image> --qualities <list> --max-size <size> --dry-run
 ```
 
 JPEG, PNG, and WebP support encoding in memory. The dry-run report uses measured bytes for each result. Standalone executables require a previously initialized runtime cache for dry runs. The npm installation can run a simulation directly.
@@ -54,12 +76,12 @@ For JPEG and WebP, a size limit starts at the requested quality and tries progre
 
 ## Comparing quality variants
 
-```sh
-touro compare ./photo.png
-touro compare ./photo.png --format webp
-touro compare ./photo.png --format webp --qualities 40,50,60,70,80,90
-touro compare ./photo.png --format webp --qualities 40,50,60,70,80,90 --output-dir ./optimized
-touro compare ./photo.png --format webp --output-dir ./optimized --force
+```text
+touro compare <image>
+touro compare <image> --format <format>
+touro compare <image> --qualities <list>
+touro compare <image> --output-dir <directory>
+touro compare <image> --format <format> --output-dir <directory> --force
 ```
 
 `compare` accepts one JPEG, PNG, or WebP image. The JPEG and WebP encoders apply the requested quality to each variant. The PNG encoder uses lossless compression and has no quality setting, so PNG is available as an input. The project file supplies encoding and logging settings.

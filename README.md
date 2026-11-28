@@ -57,21 +57,21 @@ The linked command runs from your local checkout. To try the CLI without linking
 
 ## Usage
 
-Scan the target directory first. Optimization modifies files in place, so keep a backup and review the [safe usage guide](docs/guides/safe-usage.md) before processing originals. These examples skip the optional project configuration.
+Scan the target directory first. Optimization modifies files in place, so keep a backup and review the [safe usage guide](docs/guides/safe-usage.md) before processing originals. Replace each placeholder in angle brackets with your own value before running a command. These examples skip the optional project configuration.
 
-```sh
-touro scan --no-config ./assets
-touro optimize --no-config ./assets --dry-run --verify
-touro optimize --no-config ./assets --backup --verify
+```text
+touro scan <directory> --no-config
+touro optimize <directory> --no-config --dry-run --verify
+touro optimize <directory> --no-config --backup --verify
 ```
 
 Generate variants of one image to compare visually while preserving the original.
 
-```sh
-touro compare ./photo.png --format webp --qualities 40,60,80,90 --output-dir ./optimized
+```text
+touro compare <image> --format <format> --qualities <list> --output-dir <directory>
 ```
 
-Run `touro compare --help` for the available options. By default, variants go into `.touro-compare` beside the source image.
+Run `touro compare --help` for the available options. The [command reference](docs/reference/commands.md#accepted-values) lists accepted formats and example quality lists. By default, variants go into `.touro-compare` beside the source image.
 
 ---
 
@@ -121,16 +121,16 @@ The executable includes Node.js and extracts its image runtime into the local To
 
 ### Executable Testing
 
-Set `CLI_EXE` to the executable path when running the end-to-end tests:
+Replace `<executable>` with the path to your standalone build when running the end-to-end tests.
 
 ```sh
-CLI_EXE=./dist-exe/touro npm run test:e2e
+CLI_EXE="<executable>" npm run test:e2e
 ```
 
 On Windows PowerShell:
 
 ```powershell
-$env:CLI_EXE = ".\dist-exe\touro.exe"
+$env:CLI_EXE = "<executable>"
 npm run test:e2e
 ```
 
