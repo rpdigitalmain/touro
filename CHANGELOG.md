@@ -7,6 +7,25 @@ Touro follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and uses
 
 ## [Unreleased]
 
+## [2.0.0]
+
+### Breaking changes
+
+- `compare` and `optimize` are now subcommand names. Use `touro -- <directory>` to optimize directories with those names, as in `touro -- optimize` or `touro -- compare`. Invoking `touro optimize` without a directory uses the configured optimization directory or the working directory.
+- `touro init` now includes a `compare` section. Remove that section from the configuration before using it with Touro 1.0.0.
+
+### Added
+
+- `compare` generates JPEG or WebP quality variants of one image while preserving the source. It reports each variant's size and reduction and supports project defaults for quality levels and the destination.
+- `optimize` and `compare` support measured dry runs, exclusive backups, controlled replacement, skipping valid outputs, and verification before publication.
+- Added metadata controls, maximum output size, and aspect-ratio-preserving resize to both processing commands.
+- Added an npm Trusted Publishing workflow triggered by version tags, with OIDC and provenance.
+
+### Changed
+
+- `touro init` writes the active public defaults and documents CLI overrides.
+- The CLI documentation uses typed placeholders and lists accepted values separately.
+
 ## [1.0.0]
 
 First stable release.

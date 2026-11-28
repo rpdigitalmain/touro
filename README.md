@@ -93,6 +93,7 @@ Run `touro init` in your project directory to create an optional `touro.config.j
 | [Features](docs/reference/features.md) | Discovery, conversion, processing limits, and reports |
 | [Troubleshooting](docs/guides/troubleshooting.md) | Common failures and what to do next |
 | [Architecture](docs/development/architecture.md) | Module boundaries, the standalone cache, and development tooling |
+| [Releasing](docs/development/releasing.md) | Local release checks and npm Trusted Publishing |
 | [Security policy](docs/SECURITY.md) | Private vulnerability reporting |
 
 ---
