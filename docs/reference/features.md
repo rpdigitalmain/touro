@@ -10,9 +10,9 @@ Scan identifies candidates by file extension. Set `discovery.recursive` to `fals
 
 ## In-Place Optimization
 
-Same-format optimization keeps the original filename, including the case of its extension, and replaces the file only when the result is smaller. Touro stages the complete result beside the source and uses an atomic rename to replace the original.
+Same-format optimization keeps the original filename, including the case of its extension. By default, it replaces the file only when the result is smaller. Touro stages the complete result beside the source and uses an atomic rename to replace the original.
 
-`--quality <number>` sets JPEG and WebP quality from 1 to 100 and defaults to 80. PNG compression is lossless.
+`-q, --quality <number>` sets JPEG and WebP quality from 1 to 100 and defaults to 80. PNG compression is lossless.
 
 ### Processing Limits
 
@@ -27,7 +27,7 @@ The CLI processes one image at a time and caps libvips concurrency at two thread
 
 ## Format Conversion
 
-Use `--format jpeg|png|webp` to convert images. The result uses the new extension in the same directory. Touro removes the original after publishing the result successfully. Publication requires hard-link support on the filesystem.
+Use `--format <format>` to convert images. Accepted formats are `jpeg`, `png`, and `webp`. The result uses the new extension in the same directory. Touro removes the original after publishing the result successfully. Publication requires hard-link support on the filesystem.
 
 Touro skips conversions with occupied target paths or conflicting inputs. JPEG conversion uses a white background for transparency by default. Set `encoding.jpeg.background` to choose another opaque color.
 

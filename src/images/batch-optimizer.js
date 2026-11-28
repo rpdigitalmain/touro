@@ -1,4 +1,3 @@
-import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { outputPathFor } from './formats.js';
 import { ImageSource } from './source.js';
@@ -7,16 +6,7 @@ import { IMAGE_STATUS } from '../constants/images.js';
 import { defaults } from '../config/configuration.js';
 import { TouroError } from '../errors/errors.js';
 import { IMAGE_ERROR, targetExistsError } from './errors.js';
-
-async function targetExists(path) {
-  try {
-    await lstat(path);
-    return true;
-  } catch (error) {
-    if (error.code === 'ENOENT') return false;
-    throw error;
-  }
-}
+import { targetExists } from './file-state.js';
 
 export class BatchOptimizer {
   #createProcessor;
@@ -26,7 +16,7 @@ export class BatchOptimizer {
   }
 
   async run(path = defaults.optimize.directory, {
-    format, quality = defaults.optimize.quality, excludedDirectories, recursive, encoding,
+    format, quality = defaults.optimize.quality, excludedDirectories, recursive, encoding, ...controls
   } = {}) {
     const source = await ImageSource.open(path);
     const { root } = source;
@@ -52,28 +42,40 @@ export class BatchOptimizer {
     };
     const ready = [];
     for (const group of destinations.values()) {
-      for (const job of group) {
+      const conversions = group.filter((job) => job.format !== job.image.format);
+      const candidates = (controls.force || controls.skipExisting) && conversions.length === 1 ? conversions : group;
+      for (const job of candidates) {
         try {
           const target = join(root, job.targetPath);
-          if (group.length > 1) {
+          if (candidates.length > 1) {
             throw new TouroError(IMAGE_ERROR.TARGET_CONFLICT, { context: { target } });
           }
-          if (job.format !== job.image.format && await targetExists(target)) {
+          const existing = job.format !== job.image.format && await targetExists(target);
+          if (existing && !controls.force && !controls.skipExisting) {
             throw targetExistsError(target);
           }
-          ready.push(job);
+          ready.push({ job, existing });
         } catch (error) {
           failures.push({ path: job.image.path, error });
         }
       }
     }
 
+    let skipped = 0;
     if (ready.length > 0) {
-      const processor = await this.#createProcessor(encoding);
-      for (const job of ready) {
+      const processor = await this.#createProcessor(encoding, controls);
+      for (const { job, existing } of ready) {
         let result;
         try {
-          result = await processor.optimize(root, job, quality);
+          if (existing && controls.skipExisting) {
+            const target = join(root, job.targetPath);
+            if (!await processor.canSkip(target, job.format, controls)) {
+              throw new TouroError(IMAGE_ERROR.INVALID_EXISTING_OUTPUT, { context: { target } });
+            }
+            skipped++;
+            continue;
+          }
+          result = await processor.optimize(root, job, quality, controls);
         } catch (error) {
           failures.push({ path: job.image.path, error });
           continue;
@@ -85,6 +87,6 @@ export class BatchOptimizer {
       }
     }
 
-    return { results, failures, summary };
+    return { results, failures, summary, skipped, dryRun: controls.dryRun, skipExisting: controls.skipExisting };
   }
 }

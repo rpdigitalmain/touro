@@ -57,18 +57,27 @@ The linked command runs from your local checkout. To try the CLI without linking
 
 ## Usage
 
-Scan the target directory first. Optimization modifies files in place, so keep a backup and review the [safe usage guide](docs/guides/safe-usage.md) before processing originals. These examples skip the optional project configuration.
+Scan the target directory first. Optimization modifies files in place, so keep a backup and review the [safe usage guide](docs/guides/safe-usage.md) before processing originals. Replace each placeholder in angle brackets with your own value before running a command. These examples skip the optional project configuration.
 
-```sh
-touro scan --no-config ./assets
-touro --no-config ./assets
+```text
+touro scan <directory> --no-config
+touro optimize <directory> --no-config --dry-run --verify
+touro optimize <directory> --no-config --backup --verify
 ```
+
+Generate variants of one image to compare visually while preserving the original.
+
+```text
+touro compare <image> --format <format> --qualities <list> --output-dir <directory>
+```
+
+Run `touro compare --help` for the available options. The [command reference](docs/reference/commands.md#accepted-values) lists accepted formats and example quality lists. By default, variants go into `.touro-compare` beside the source image.
 
 ---
 
 ## Project Configuration
 
-Run `touro init` in your project directory to create an optional `touro.config.js`. The starter file contains commented examples and keeps the built-in behavior until you add overrides. See the [configuration guide](docs/guides/configuration.md) for options, precedence, and examples.
+Run `touro init` in your project directory to create an optional `touro.config.js` with the built-in defaults and comments explaining each setting. Edit the values you want to customize. See the [configuration guide](docs/guides/configuration.md) for options, precedence, and examples.
 
 **Security.** Touro executes `touro.config.js` with your user permissions, including during `scan`. Only load configurations from projects you trust. Pass `--no-config` to use built-in defaults and explicit CLI options.
 
@@ -84,6 +93,7 @@ Run `touro init` in your project directory to create an optional `touro.config.j
 | [Features](docs/reference/features.md) | Discovery, conversion, processing limits, and reports |
 | [Troubleshooting](docs/guides/troubleshooting.md) | Common failures and what to do next |
 | [Architecture](docs/development/architecture.md) | Module boundaries, the standalone cache, and development tooling |
+| [Releasing](docs/development/releasing.md) | Local release checks and npm Trusted Publishing |
 | [Security policy](docs/SECURITY.md) | Private vulnerability reporting |
 
 ---
@@ -112,16 +122,16 @@ The executable includes Node.js and extracts its image runtime into the local To
 
 ### Executable Testing
 
-Set `CLI_EXE` to the executable path when running the end-to-end tests:
+Replace `<executable>` with the path to your standalone build when running the end-to-end tests.
 
 ```sh
-CLI_EXE=./dist-exe/touro npm run test:e2e
+CLI_EXE="<executable>" npm run test:e2e
 ```
 
 On Windows PowerShell:
 
 ```powershell
-$env:CLI_EXE = ".\dist-exe\touro.exe"
+$env:CLI_EXE = "<executable>"
 npm run test:e2e
 ```
 

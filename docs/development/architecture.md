@@ -2,11 +2,15 @@
 
 ## CLI Execution Flow
 
-The npm launcher and the standalone executable share `src/run.js`. Commander dispatches `scan`, `info`, and `init` or runs the root optimization action with a directory argument. The CLI handles uncaught errors and chooses the process exit code.
+The npm launcher and the standalone executable share `src/run.js`. Commander dispatches `scan`, `compare`, `info`, and `init`. Optimization is available through the root action and the explicit `optimize` command. The CLI handles uncaught errors and chooses the process exit code.
 
 Commands call the image modules for discovery and processing. The `scan` command reads file sizes during discovery. The batch optimizer discovers paths and formats, plans target paths, and processes images sequentially. Sharp reads directly from the source path and writes the encoded output into a staging directory beside the source. Publication uses an atomic rename for same-format output and an exclusive hard link for conversions.
 
 Presenters turn structured results and errors into terminal messages. The logger sends results to stdout and diagnostics to stderr. See [Features](../reference/features.md) for command behavior and supported formats.
+
+`compare` plans the quality variants for one source. It shares validation and encoding with optimization and creates a separate pipeline for each quality. Outputs are staged in the destination directory. The default mode publishes through exclusive hard links, while `--force` publishes through rename after rechecking the target. The comparison presenter consumes the successful variants and any failures.
+
+Both commands register the same processing controls. The image processor encodes sequentially into an output buffer for simulations or a staged file for publication. The verifier checks image metadata and decodes the result before publication. The storage layer owns backups and target replacement.
 
 ## Configuration
 
@@ -14,7 +18,7 @@ When a command runs, the CLI calls `resolveConfiguration()`, the configuration f
 
 The project provider discovers, loads, and validates the file. It uses Node.js `createRequire()` to execute CommonJS and synchronous ES modules with the user's permissions. This applies to scans as well as optimization. With `--no-config`, the provider skips filesystem access and module loading. A missing file contributes no settings. An invalid file stops the command with a diagnostic. Help and version are available without loading the file.
 
-`init` creates a starter file using exclusive write access and selects its syntax from the nearest package's module type. It runs independently of configuration resolution.
+`init` uses the built-in defaults to populate the starter file and selects its syntax from the nearest package's module type. It writes exclusively and runs independently of configuration resolution.
 
 The project provider's schema defines the public settings. Internal policies such as ICC profile preservation, adaptive PNG filtering, and MozJPEG stay in `src/config/configuration.js`. Commands receive the resolved settings through their shared context. Scan and optimization share discovery settings, and the image processor receives the resolved encoding settings. Direct calls to the image modules use built-in defaults. See the [configuration guide](../guides/configuration.md) for public options and examples.
 

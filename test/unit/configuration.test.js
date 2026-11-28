@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, it, onTestFinished } from 'vitest';
-import { defaults } from '../../src/config/configuration.js';
+import { CONFIGURATION_FILENAME, defaults } from '../../src/config/configuration.js';
+import { writeStarterConfiguration } from '../../src/config/init.js';
 import { projectConfiguration } from '../../src/config/project.js';
 import { createConfigurationResolver, resolveConfiguration } from '../../src/config/resolve.js';
 import { createTemporaryDirectory } from '../shared/temporary-directory.js';
@@ -11,6 +12,16 @@ describe('configuration', () => {
   it('uses the built-in defaults when the file is absent', async (t) => {
     const cwd = await createTemporaryDirectory(t, 'touro-config-');
     assert.deepEqual(await resolveConfiguration({ cwd }), defaults);
+  });
+
+  it('writes all explicit public defaults and resolves them without changing behavior', async (t) => {
+    const cwd = await createTemporaryDirectory(t, 'touro-config-');
+    const withoutFile = await resolveConfiguration({ cwd });
+
+    await writeStarterConfiguration(join(cwd, CONFIGURATION_FILENAME));
+
+    assert.deepEqual(await projectConfiguration({ cwd }), JSON.parse(JSON.stringify(defaults)));
+    assert.deepEqual(await resolveConfiguration({ cwd }), withoutFile);
   });
 
   it('merges settings by section with explicit overrides taking priority', async (t) => {
@@ -32,6 +43,7 @@ describe('configuration', () => {
     assert.deepEqual(result, {
       scan: { directory: '.', format: 'png' },
       optimize: { directory: '.', format: undefined, quality: 90 },
+      compare: defaults.compare,
       output: { verbose: false, json: false },
       discovery: defaults.discovery,
       encoding: { jpeg: { background: '#123ABC' }, png: defaults.encoding.png },
@@ -79,6 +91,13 @@ describe('configuration', () => {
     ['{ optimize: { quality: 101 } }', 'optimize.quality'],
     ['{ optimize: { quality: 80.5 } }', 'optimize.quality'],
     ['{ optimize: { quality: "80" } }', 'optimize.quality'],
+    ['{ compare: { qualities: [] } }', 'compare.qualities'],
+    ['{ compare: { qualities: [40, 40] } }', 'compare.qualities'],
+    ['{ compare: { qualities: [40, 101] } }', 'compare.qualities'],
+    ['{ compare: { qualities: [40, "50"] } }', 'compare.qualities'],
+    ['{ compare: { qualities: [40, , 50] } }', 'compare.qualities'],
+    ['{ compare: { outputDirectory: " " } }', 'compare.outputDirectory'],
+    ['{ compare: { format: "webp" } }', 'compare.format'],
     ['{ output: { verbose: 0 } }', 'output.verbose'],
     ['{ output: { color: true } }', 'output.color'],
     ['{ output: { unknown: true } }', 'output.unknown'],

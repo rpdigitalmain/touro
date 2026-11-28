@@ -1,46 +1,13 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, open, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdir, open, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
-import { afterAll, beforeAll, describe, it } from 'vitest';
+import { describe, it } from 'vitest';
 import sharp from 'sharp';
 import { createTemporaryDirectory } from '../shared/temporary-directory.js';
+import { createCliRunner } from './cli-runner.js';
 
-// Set CLI_EXE to a standalone executable (npm run build:exe) to test it instead.
-const exe = process.env.CLI_EXE ? resolve(process.env.CLI_EXE) : undefined;
-const cli = fileURLToPath(new URL('../../bin/touro.js', import.meta.url));
-let cacheHome;
-
-beforeAll(async () => {
-  if (exe) cacheHome = await mkdtemp(join(homedir(), '.touro-cli-test-'));
-});
-
-afterAll(async () => {
-  if (cacheHome) await rm(cacheHome, { recursive: true, force: true });
-});
-
-/** Runs the CLI in a child process, exactly as a user would. */
-function run(...args) {
-  return runIn(process.cwd(), ...args);
-}
-
-function runIn(cwd, ...args) {
-  const [command, argv] = exe ? [exe, args] : [process.execPath, [cli, ...args]];
-  const result = spawnSync(command, argv, {
-    cwd,
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      LOCALAPPDATA: cacheHome ?? join(cwd, '.cache'),
-      XDG_CACHE_HOME: cacheHome ?? join(cwd, '.cache'),
-    },
-  });
-  if (result.error) throw result.error;
-  return { code: result.status, stdout: result.stdout, stderr: result.stderr };
-}
+const { run, runIn } = createCliRunner();
 
 describe('cli', () => {
   it('prints the version', () => {
@@ -62,7 +29,9 @@ describe('cli', () => {
     assert.match(stdout, /\bscan\b/);
     assert.match(stdout, /^\s+info \[options\]/m);
     assert.match(stdout, /^\s+init\s+Create a project configuration file/m);
-    assert.doesNotMatch(stdout, /^\s+(optimize|greet|hello) \[options\]/m);
+    assert.match(stdout, /^\s+compare \[options\] <image>/m);
+    assert.match(stdout, /^\s+optimize \[options\]/m);
+    assert.doesNotMatch(stdout, /^\s+(greet|hello) \[options\]/m);
   });
 
   it('reports an empty optimization run without arguments', async (t) => {
@@ -79,11 +48,9 @@ describe('cli', () => {
     assert.deepEqual(await readdir(root), []);
   });
 
-  it('rejects the retired optimize subcommand syntax', () => {
-    const { code, stdout, stderr } = run('optimize', './assets');
-    assert.equal(code, 2);
-    assert.equal(stdout, '');
-    assert.match(stderr, /too many arguments/i);
+  it('accepts the explicit optimize subcommand', async (t) => {
+    const root = await createTemporaryDirectory(t, 'touro-optimize-command-');
+    assert.deepEqual(runIn(root, 'optimize', '.'), runIn(root, '.'));
   });
 
   it('reports unknown options with exit code 2', () => {
@@ -125,6 +92,37 @@ describe('project configuration', () => {
     assert.match(repeated.stderr, /touro\.config\.js.*already exists/);
     assert.doesNotMatch(repeated.stderr, /Existing config must not be loaded/);
     assert.equal(await readFile(path, 'utf8'), existing);
+  });
+
+  it('scans and optimizes the same images with or without the generated defaults', async (t) => {
+    const root = await createTemporaryDirectory(t, 'touro-init-');
+    const image = await sharp({
+      create: { width: 64, height: 64, channels: 3, background: '#ff8000' },
+    }).png({ compressionLevel: 0 }).toBuffer();
+    for (const directory of ['assets', 'node_modules', '.hidden']) {
+      await mkdir(join(root, directory));
+      await writeFile(join(root, directory, 'image.png'), image);
+    }
+
+    const visibleImage = join(root, 'assets', 'image.png');
+    const scan = runIn(root, 'scan');
+    assert.equal(scan.code, 0, scan.stderr);
+    assert.match(scan.stdout, /assets\/image\.png/);
+    assert.doesNotMatch(scan.stdout, /node_modules|\.hidden/);
+    const optimization = runIn(root);
+    assert.equal(optimization.code, 0, optimization.stderr);
+    const optimizedImage = await readFile(visibleImage);
+    assert.ok(optimizedImage.length < image.length);
+    await writeFile(visibleImage, image);
+
+    const init = runIn(root, 'init');
+    assert.equal(init.code, 0, init.stderr);
+    assert.deepEqual(runIn(root, 'scan'), scan);
+    assert.deepEqual(runIn(root), optimization);
+    assert.deepEqual(await readFile(visibleImage), optimizedImage);
+    for (const directory of ['node_modules', '.hidden']) {
+      assert.deepEqual(await readFile(join(root, directory, 'image.png')), image);
+    }
   });
 
   it('skips evaluating project configuration and keeps explicit CLI inputs with --no-config', async (t) => {

@@ -19,6 +19,7 @@ function describeError(error, fallback = unexpected) {
         return 'a parent path is not a directory.';
       case 'EACCES':
       case 'EPERM':
+      case 'ERR_ACCESS_DENIED':
         return 'permission denied.';
       case 'ENOSPC':
         return 'there is no space left on the device.';
@@ -48,6 +49,12 @@ function describeError(error, fallback = unexpected) {
       return 'choose a directory.';
     case IMAGE_ERROR.NOT_REGULAR:
       return 'the path does not point to a regular image file.';
+    case IMAGE_ERROR.UNSUPPORTED_EXTENSION:
+      return 'choose a JPEG, PNG, or WebP image.';
+    case IMAGE_ERROR.INVALID_DESTINATION:
+      return 'choose a real destination directory.';
+    case IMAGE_ERROR.DESTINATION_CHANGED:
+      return 'the destination directory changed during comparison.';
     case IMAGE_ERROR.FORMAT_MISMATCH:
       return `the extension indicates ${context.expected}, but the file contains a ${context.actual} image.`;
     case IMAGE_ERROR.ANIMATED:
@@ -60,6 +67,16 @@ function describeError(error, fallback = unexpected) {
       return `multiple images would produce the same file, ${quotePath(context.target)}.`;
     case IMAGE_ERROR.TARGET_EXISTS:
       return `the destination ${quotePath(context.target)} already exists.`;
+    case IMAGE_ERROR.UNSAFE_COMPARISON_TARGET:
+      return `cannot replace ${quotePath(context.target)} because it must be a regular file distinct from the source.`;
+    case IMAGE_ERROR.VERIFICATION_FAILED:
+      return `the ${context.format} output failed verification.`;
+    case IMAGE_ERROR.INVALID_EXISTING_OUTPUT:
+      return `the existing destination ${quotePath(context.target)} is invalid or outside the requested limits. Use --force to replace it.`;
+    case IMAGE_ERROR.RESTORE_FAILED:
+      return `the previous destination could not be restored. Its recovery copy is at ${quotePath(context.rollback)}.`;
+    case IMAGE_ERROR.SIZE_LIMIT:
+      return `could not meet the ${context.maxSize} B size limit (last output was ${context.size} B).`;
     case INFRASTRUCTURE_ERROR.DECODE_FAILED:
       return 'the image is damaged or uses an unsupported format.';
     case INFRASTRUCTURE_ERROR.ENCODE_FAILED:
@@ -86,7 +103,13 @@ function presentOperationFailure(logger, operation, path, error) {
 
 export function presentError(logger, error) {
   if (error instanceof TouroError && error.code === OPERATION_FAILED) {
-    presentOperationFailure(logger, error.context.operation, error.context.path, error.cause);
+    if (error.cause instanceof TouroError && error.cause.code === IMAGE_ERROR.COMPARISON_TARGETS_EXIST) {
+      logger.error('Comparison files already exist.');
+      logger.info('Use --force to overwrite existing files or --output-dir to choose another destination.');
+      for (const target of error.cause.context.targets) logger.info(`  ${quotePath(displayPath(target))}`);
+    } else {
+      presentOperationFailure(logger, error.context.operation, error.context.path, error.cause);
+    }
   } else {
     const message = describeError(error);
     logger.error(escapeControls(message[0].toUpperCase() + message.slice(1)));
