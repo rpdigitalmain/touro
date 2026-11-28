@@ -69,6 +69,14 @@ function describeError(error, fallback = unexpected) {
       return `the destination ${quotePath(context.target)} already exists.`;
     case IMAGE_ERROR.UNSAFE_COMPARISON_TARGET:
       return `cannot replace ${quotePath(context.target)} because it must be a regular file distinct from the source.`;
+    case IMAGE_ERROR.VERIFICATION_FAILED:
+      return `the ${context.format} output failed verification.`;
+    case IMAGE_ERROR.INVALID_EXISTING_OUTPUT:
+      return `the existing destination ${quotePath(context.target)} is invalid or outside the requested limits. Use --force to replace it.`;
+    case IMAGE_ERROR.RESTORE_FAILED:
+      return `the previous destination could not be restored. Its recovery copy is at ${quotePath(context.rollback)}.`;
+    case IMAGE_ERROR.SIZE_LIMIT:
+      return `could not meet the ${context.maxSize} B size limit (last output was ${context.size} B).`;
     case INFRASTRUCTURE_ERROR.DECODE_FAILED:
       return 'the image is damaged or uses an unsupported format.';
     case INFRASTRUCTURE_ERROR.ENCODE_FAILED:

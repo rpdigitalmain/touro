@@ -14,6 +14,10 @@ export const IMAGE_ERROR = Object.freeze({
   TARGET_EXISTS: 'touro.image.targetExists',
   COMPARISON_TARGETS_EXIST: 'touro.image.comparisonTargetsExist',
   UNSAFE_COMPARISON_TARGET: 'touro.image.unsafeComparisonTarget',
+  VERIFICATION_FAILED: 'touro.image.verificationFailed',
+  SIZE_LIMIT: 'touro.image.sizeLimit',
+  RESTORE_FAILED: 'touro.image.restoreFailed',
+  INVALID_EXISTING_OUTPUT: 'touro.image.invalidExistingOutput',
 });
 
 export function targetExistsError(target, cause) {

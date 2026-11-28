@@ -2,12 +2,14 @@ import { lstat, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { configureEncoder } from './formats.js';
 import { validateImageHeader } from './header.js';
-import { replaceImage } from './replace.js';
+import { BACKUP_DIRECTORY, backupImage, checkVariantTarget, replaceImage } from './replace.js';
 import { loadSharp } from '../runtime/load-sharp.js';
-import { IMAGE_STATUS } from '../constants/images.js';
+import { IMAGE_FORMAT, IMAGE_STATUS } from '../constants/images.js';
 import { INFRASTRUCTURE_ERROR, TouroError } from '../errors/errors.js';
 import { IMAGE_ERROR } from './errors.js';
-import { defaults, internal } from '../config/configuration.js';
+import { defaults, internal, pngCompressionRange, qualityRange } from '../config/configuration.js';
+import { verifyOutput } from './verify.js';
+import { checkSource } from './file-state.js';
 
 export class ImageProcessor {
   #sharp;
@@ -18,10 +20,10 @@ export class ImageProcessor {
     this.#encoding = encoding;
   }
 
-  static async create(encoding) {
+  static async create(encoding, { dryRun = false } = {}) {
     let sharp;
     try {
-      sharp = await loadSharp();
+      sharp = await loadSharp({ readOnly: dryRun });
       sharp.concurrency(Math.min(sharp.concurrency(), internal.optimize.threads));
       // Cached libvips operations can retain open input files and block replacement on Windows.
       sharp.cache(false);
@@ -31,12 +33,44 @@ export class ImageProcessor {
     return new ImageProcessor(sharp, encoding);
   }
 
-  async optimize(root, { image, format, targetPath }, quality) {
+  async canSkip(target, format, { maxSize, resize } = {}) {
+    const stats = await lstat(target, { bigint: true });
+    if (!stats.isFile() || (maxSize !== undefined && stats.size > BigInt(maxSize))) return false;
+    try {
+      await validateImageHeader(target, stats, format);
+      await verifyOutput(this.#sharp, target, format, { resize });
+      checkSource(target, stats, await lstat(target, { bigint: true }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async optimize(root, { image, format, targetPath }, quality, controls = {}) {
     const source = join(root, image.path);
     const { stats, encode } = await this.prepare(source, image.format);
     const converted = format !== image.format;
-    const finalSize = await replaceImage(source, join(root, targetPath), stats, (temporary) =>
-      encode(temporary, format, quality));
+    const target = join(root, targetPath);
+    const { dryRun, backup, force, maxSize, resize, keepMetadata, stripMetadata } = controls;
+    const requireChange = Boolean(resize || keepMetadata || stripMetadata);
+    const existing = force && converted && await checkVariantTarget(target, stats);
+    let encoded;
+    const encodeOutput = async (temporary) => {
+      encoded = await encode(temporary, format, quality, controls);
+    };
+    let finalSize;
+    if (dryRun) {
+      await encodeOutput();
+      checkSource(source, stats, await lstat(source, { bigint: true }));
+      finalSize = !converted && !requireChange && encoded.size >= Number(stats.size) ? null : encoded.size;
+      if (backup && finalSize !== null) await backupImage(root, image.path, stats, { dryRun });
+    } else {
+      finalSize = await replaceImage(source, target, stats, encodeOutput, {
+        force,
+        requireChange,
+        beforePublish: backup ? () => backupImage(root, image.path, stats) : undefined,
+      });
+    }
     const originalSize = Number(stats.size);
 
     return {
@@ -46,6 +80,13 @@ export class ImageProcessor {
       outputFormat: format,
       originalSize,
       finalSize: finalSize ?? originalSize,
+      ...(dryRun ? {
+        encodedSize: encoded.size,
+        action: finalSize === null ? 'keep' : !converted || existing ? 'replace' : 'create',
+        ...(backup && finalSize !== null ? { backupPath: join(BACKUP_DIRECTORY, image.path) } : {}),
+      } : {}),
+      ...(maxSize && finalSize !== null ? { quality: encoded.quality } : {}),
+      verified: encoded.verified,
       status: converted ? IMAGE_STATUS.CONVERTED : finalSize === null ? IMAGE_STATUS.UNCHANGED : IMAGE_STATUS.OPTIMIZED,
     };
   }
@@ -83,14 +124,34 @@ export class ImageProcessor {
 
     return {
       stats,
-      encode: async (temporary, format, quality) => {
+      encode: async (temporary, format, quality, controls = {}) => {
+        const { keepMetadata, stripMetadata, resize, maxSize, verify } = controls;
+        const pngLimit = maxSize !== undefined && format === IMAGE_FORMAT.PNG;
+        const encoding = pngLimit
+          ? { ...this.#encoding, png: { compressionLevel: pngCompressionRange.max } } : this.#encoding;
+        const { min } = qualityRange;
         try {
-          const encoder = pipeline.clone();
-          encoder.autoOrient().timeout({ seconds: internal.optimize.timeoutSeconds });
-          if (internal.optimize.keepIccProfile) encoder.keepIccProfile();
-          configureEncoder(format, encoder, metadata, quality, this.#encoding);
-          await encoder.toFile(temporary);
+          for (let level = quality; ; level = Math.max(min, level - 5)) {
+            const encoder = pipeline.clone();
+            encoder.autoOrient().timeout({ seconds: internal.optimize.timeoutSeconds });
+            if (resize) encoder.resize({ ...resize, fit: 'inside', withoutEnlargement: true });
+            if (keepMetadata) encoder.keepMetadata();
+            else if (!stripMetadata && internal.optimize.keepIccProfile) encoder.keepIccProfile();
+            configureEncoder(format, encoder, metadata, level, encoding);
+
+            const output = temporary ? { info: await encoder.toFile(temporary) }
+              : await encoder.toBuffer({ resolveWithObject: true });
+            const { info, data } = output;
+            if (maxSize === undefined || info.size <= maxSize) {
+              if (verify) await verifyOutput(this.#sharp, temporary ?? data, format, { expected: info, resize });
+              return { size: info.size, quality: format === IMAGE_FORMAT.PNG ? undefined : level, verified: Boolean(verify) };
+            }
+            if (pngLimit || level === min) {
+              throw new TouroError(IMAGE_ERROR.SIZE_LIMIT, { context: { maxSize, size: info.size } });
+            }
+          }
         } catch (cause) {
+          if (cause instanceof TouroError) throw cause;
           throw new TouroError(INFRASTRUCTURE_ERROR.ENCODE_FAILED, { cause, context: { source, format } });
         }
       },

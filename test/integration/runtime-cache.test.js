@@ -37,6 +37,15 @@ it('rejects modified cached bytes with the original length', async (t) => {
   await assert.rejects(prepareRuntimeCache(cache, runtimeId, assets), invalid);
 }, 15_000);
 
+it('opens only an existing cache in read-only mode', async (t) => {
+  const cache = await cacheFixture(t);
+  const prepareReadOnly = () => prepareRuntimeCache(cache, runtimeId, assets, { readOnly: true });
+  await assert.rejects(prepareReadOnly(), invalid);
+  assert.deepEqual(await readdir(join(cache, '..')), []);
+  const directory = await prepareRuntimeCache(cache, runtimeId, assets);
+  assert.equal(await prepareReadOnly(), directory);
+}, 15_000);
+
 it('rejects unexpected files and hard-linked assets', async (t) => {
   const cache = await cacheFixture(t);
   const directory = await prepareRuntimeCache(cache, runtimeId, assets);

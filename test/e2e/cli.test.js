@@ -30,7 +30,8 @@ describe('cli', () => {
     assert.match(stdout, /^\s+info \[options\]/m);
     assert.match(stdout, /^\s+init\s+Create a project configuration file/m);
     assert.match(stdout, /^\s+compare \[options\] <image>/m);
-    assert.doesNotMatch(stdout, /^\s+(optimize|greet|hello) \[options\]/m);
+    assert.match(stdout, /^\s+optimize \[options\]/m);
+    assert.doesNotMatch(stdout, /^\s+(greet|hello) \[options\]/m);
   });
 
   it('reports an empty optimization run without arguments', async (t) => {
@@ -47,11 +48,9 @@ describe('cli', () => {
     assert.deepEqual(await readdir(root), []);
   });
 
-  it('rejects the retired optimize subcommand syntax', () => {
-    const { code, stdout, stderr } = run('optimize', './assets');
-    assert.equal(code, 2);
-    assert.equal(stdout, '');
-    assert.match(stderr, /too many arguments/i);
+  it('accepts the explicit optimize subcommand', async (t) => {
+    const root = await createTemporaryDirectory(t, 'touro-optimize-command-');
+    assert.deepEqual(runIn(root, 'optimize', '.'), runIn(root, '.'));
   });
 
   it('reports unknown options with exit code 2', () => {

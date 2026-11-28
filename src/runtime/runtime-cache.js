@@ -95,12 +95,13 @@ async function verifyRuntime(directory, runtimeId, keys, assets, verifyAccess) {
   if (runtimeHash.digest('hex') !== runtimeId) throw invalidCache(directory, 'runtime assets failed the integrity check');
 }
 
-export async function prepareRuntimeCache(base, runtimeId, assets) {
+export async function prepareRuntimeCache(base, runtimeId, assets, { readOnly = false } = {}) {
   const cache = resolve(base);
   const directory = join(cache, runtimeId);
   const keys = [...assets.keys].sort();
   const { ancestors, existing } = await cacheAncestors(cache);
   if (!await cacheStats(directory, true)) {
+    if (readOnly) throw invalidCache(directory, 'dry-run requires an existing standalone runtime cache');
     // A missing cache is safe to create only below an existing writable boundary
     // controlled by the current account or a privileged system identity.
     await verifyWindows(existing, existing.at(-1));

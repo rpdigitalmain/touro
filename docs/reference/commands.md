@@ -2,7 +2,7 @@
 
 | Command | Behavior |
 |---|---|
-| `touro [directory]` | Optimize images in place. Set `--format` to convert images. |
+| `touro [directory]`, `touro optimize [directory]` | Optimize images in place. Set `--format` to convert images. |
 | `touro scan [directory]` | List images by file extension, including their relative paths, formats, and sizes. |
 | `touro compare <image>` | Generate quality variants of one image and preserve the original. |
 | `touro init` | Create `touro.config.js` in the working directory. An existing file is preserved and the command reports an error. |
@@ -19,12 +19,38 @@ When you omit a target, Touro uses `scan.directory` or `optimize.directory` from
 | `-q, --quality <number>` | Optimization | Set JPEG and WebP quality from `1` to `100`. The built-in default is `80`. |
 | `--qualities <list>` | `compare` | Use comma-separated, distinct integers from `1` to `100`. Defaults to `40,50,60,70,80,90`. |
 | `--output-dir <directory>` | `compare` | Write variants to this directory, creating it if needed. Defaults to `.touro-compare` beside the source image. Relative paths start at the working directory. |
-| `--force` | `compare` | Replace existing regular files that match this run's output names after successfully encoding each replacement. |
+| `--dry-run` | Optimization, `compare` | Encode in memory and report measured sizes and planned changes. |
+| `--backup` | Optimization, `compare` | Save an exclusive copy of the source before publishing. |
+| `--skip-existing` | Optimization, `compare` | Skip existing results that pass decoding and match the requested format and applicable size and dimension limits. |
+| `--force` | Optimization, `compare` | Replace matching regular output files after encoding. Conflicts with `--skip-existing`. |
+| `--verify` | Optimization, `compare` | Decode each output and check its format, dimensions, channels, and frame count before publication. |
+| `--keep-metadata` | Optimization, `compare` | Retain EXIF, ICC, XMP, and IPTC where supported. Orientation is applied to pixels. |
+| `--strip-metadata` | Optimization, `compare` | Remove EXIF, ICC, XMP, and IPTC. Orientation is applied to pixels. Conflicts with `--keep-metadata`. |
+| `--max-size <size>` | Optimization, `compare` | Require a maximum size in bytes, decimal KB, or decimal MB. |
+| `--resize <dimensions>` | Optimization, `compare` | Fit inside `WIDTHxHEIGHT` without enlargement, keeping aspect ratio. |
 | `--json` | `info` | Print system information as JSON. |
 | `--verbose` | All commands | Include technical diagnostics, such as error causes and stack traces. |
 | `--no-config` | Optimization, `scan`, `compare`, `info` | Skip `touro.config.js` and use built-in defaults with explicit CLI inputs. |
 | `-h, --help` | CLI and subcommands | Show help. For example, run `touro scan --help`. |
 | `-v, --version` | CLI | Show the installed Touro version. |
+
+## Advanced processing
+
+```sh
+touro optimize ./images --dry-run --verify
+touro optimize ./images --format webp --quality 80 --resize 1200x800 --strip-metadata --backup --verify
+touro compare ./photo.jpg --qualities 70,85,100 --max-size 500KB --dry-run
+```
+
+JPEG, PNG, and WebP support encoding in memory. The dry-run report uses measured bytes for each result. Standalone executables require a previously initialized runtime cache for dry runs. The npm installation can run a simulation directly.
+
+With `--backup`, optimization mirrors each source path under `.touro-backup` inside the target directory. Comparison backs up its source once beside the image in `.touro-backup`. An existing backup blocks that publication. If a forced conversion cannot remove its source after publication, Touro attempts to restore the previous destination.
+
+`--skip-existing` applies to separate outputs. Same-format in-place optimization uses the source itself as its destination. Invalid separate outputs are reported as conflicts and preserved. Use `--force` to replace them. Destination names shared by multiple conversion sources are ambiguous and fail.
+
+With neither metadata flag, Touro retains the ICC profile when supported. A resize or explicit metadata operation can replace an in-place result even when it is larger. Size limits still apply when specified.
+
+For JPEG and WebP, a size limit starts at the requested quality and tries progressively lower values down to 1. PNG uses maximum lossless compression. If the attempts exceed the limit, the output fails. Resizing requires `--resize`. Compare filenames retain their requested quality and the report shows the actual quality when it changed.
 
 ## Comparing quality variants
 

@@ -61,7 +61,8 @@ Scan the target directory first. Optimization modifies files in place, so keep a
 
 ```sh
 touro scan --no-config ./assets
-touro --no-config ./assets
+touro optimize --no-config ./assets --dry-run --verify
+touro optimize --no-config ./assets --backup --verify
 ```
 
 Generate variants of one image to compare visually while preserving the original.

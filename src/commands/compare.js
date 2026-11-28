@@ -6,6 +6,7 @@ import { TouroError } from '../errors/errors.js';
 import { compareImage, comparisonFormats } from '../images/compare.js';
 import { presentComparison } from '../terminal/presenters/comparison.js';
 import { runOperation } from './operation.js';
+import { addProcessingOptions, processingControls } from './processing-options.js';
 
 export function parseComparisonQualities(value) {
   const qualities = value.split(',').map((part) => {
@@ -23,8 +24,7 @@ export function parseComparisonQualities(value) {
 }
 
 export function registerCompare(program, context) {
-  program
-    .command('compare')
+  addProcessingOptions(program.command('compare'))
     .description('Generate quality variants of one image and keep the original')
     .argument('<image>', 'JPEG, PNG, or WebP image to compare')
     .addOption(new Option('--format <format>', 'Output format (defaults to WebP for PNG, otherwise the source format)')
@@ -32,8 +32,8 @@ export function registerCompare(program, context) {
     .option('--qualities <list>', `Comma-separated JPEG or WebP quality levels (default: ${defaults.compare.qualities.join(',')})`,
       parseComparisonQualities)
     .option('--output-dir <directory>', `Destination directory (default: ${defaults.compare.outputDirectory} beside the image)`)
-    .option('--force', 'Replace existing comparison files for the requested qualities')
-    .action(async (image, { format, qualities, outputDir, force }, command) => {
+    .action(async (image, { format, qualities, outputDir }, command) => {
+      const controls = processingControls(command);
       format ??= program.opts().format;
       if (format !== undefined && !comparisonFormats.includes(format)) {
         command.error('Compare output format must be jpeg or webp.', { exitCode: EXIT_CODE.INVALID_USAGE });
@@ -45,9 +45,9 @@ export function registerCompare(program, context) {
         compare: { qualities, outputDirectory: outputDir === undefined ? undefined : resolve(outputDir) },
       });
       const { compare, encoding } = configuration;
-      if (force) logger.info('Matching comparison files will be replaced.');
+      if (controls.force && !controls.dryRun) logger.info('Matching comparison files will be replaced.');
       const comparison = await runOperation('compare', image, () =>
-        compareImage(image, { ...compare, format, encoding, force }));
+        compareImage(image, { ...compare, format, encoding, ...controls }));
       presentComparison(logger, comparison);
       if (comparison.failures.length > 0) {
         throw new TouroError(PARTIAL_FAILURE, { context: { failed: comparison.failures.length } });
