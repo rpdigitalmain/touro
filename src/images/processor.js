@@ -33,14 +33,33 @@ export class ImageProcessor {
 
   async optimize(root, { image, format, targetPath }, quality) {
     const source = join(root, image.path);
+    const { stats, encode } = await this.prepare(source, image.format);
+    const converted = format !== image.format;
+    const finalSize = await replaceImage(source, join(root, targetPath), stats, (temporary) =>
+      encode(temporary, format, quality));
+    const originalSize = Number(stats.size);
+
+    return {
+      path: image.path,
+      targetPath,
+      inputFormat: image.format,
+      outputFormat: format,
+      originalSize,
+      finalSize: finalSize ?? originalSize,
+      status: converted ? IMAGE_STATUS.CONVERTED : finalSize === null ? IMAGE_STATUS.UNCHANGED : IMAGE_STATUS.OPTIMIZED,
+    };
+  }
+
+  async prepare(source, inputFormat) {
     const stats = await lstat(source, { bigint: true });
     if (!stats.isFile()) throw new TouroError(IMAGE_ERROR.NOT_REGULAR, { context: { source } });
+    if (!inputFormat) throw new TouroError(IMAGE_ERROR.UNSUPPORTED_EXTENSION, { context: { source } });
     if (await realpath(source) !== source) throw new TouroError(IMAGE_ERROR.SOURCE_CHANGED, { context: { source } });
     if (stats.size > BigInt(internal.optimize.maxFileBytes)) {
       throw new TouroError(IMAGE_ERROR.INPUT_LIMIT, { context: { source, limit: 'file size (256 MiB)' } });
     }
 
-    await validateImageHeader(source, stats, image.format);
+    await validateImageHeader(source, stats, inputFormat);
     const pipeline = this.#sharp(source, internal.encoding.input);
     let metadata;
     try {
@@ -53,36 +72,28 @@ export class ImageProcessor {
       }
       throw new TouroError(INFRASTRUCTURE_ERROR.DECODE_FAILED, { cause, context: { source } });
     }
-    if (metadata.format !== image.format) {
+    if (metadata.format !== inputFormat) {
       throw new TouroError(IMAGE_ERROR.FORMAT_MISMATCH, {
-        context: { source, expected: image.format, actual: metadata.format },
+        context: { source, expected: inputFormat, actual: metadata.format },
       });
     }
     if (metadata.pages > 1) {
       throw new TouroError(IMAGE_ERROR.ANIMATED, { context: { source } });
     }
 
-    const converted = format !== image.format;
-    const finalSize = await replaceImage(source, join(root, targetPath), stats, async (temporary) => {
-      try {
-        pipeline.autoOrient().timeout({ seconds: internal.optimize.timeoutSeconds });
-        if (internal.optimize.keepIccProfile) pipeline.keepIccProfile();
-        configureEncoder(format, pipeline, metadata, quality, this.#encoding);
-        await pipeline.toFile(temporary);
-      } catch (cause) {
-        throw new TouroError(INFRASTRUCTURE_ERROR.ENCODE_FAILED, { cause, context: { source, format } });
-      }
-    });
-    const originalSize = Number(stats.size);
-
     return {
-      path: image.path,
-      targetPath,
-      inputFormat: image.format,
-      outputFormat: format,
-      originalSize,
-      finalSize: finalSize ?? originalSize,
-      status: converted ? IMAGE_STATUS.CONVERTED : finalSize === null ? IMAGE_STATUS.UNCHANGED : IMAGE_STATUS.OPTIMIZED,
+      stats,
+      encode: async (temporary, format, quality) => {
+        try {
+          const encoder = pipeline.clone();
+          encoder.autoOrient().timeout({ seconds: internal.optimize.timeoutSeconds });
+          if (internal.optimize.keepIccProfile) encoder.keepIccProfile();
+          configureEncoder(format, encoder, metadata, quality, this.#encoding);
+          await encoder.toFile(temporary);
+        } catch (cause) {
+          throw new TouroError(INFRASTRUCTURE_ERROR.ENCODE_FAILED, { cause, context: { source, format } });
+        }
+      },
     };
   }
 }

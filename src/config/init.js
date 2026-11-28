@@ -13,7 +13,7 @@ export async function writeStarterConfiguration(path) {
     ? JSON.parse((await readFile(packagePath, 'utf8')).trim())
     : {};
   const declaration = pkg?.type === 'module' ? 'export default' : 'module.exports =';
-  const { discovery, scan, optimize, encoding, output } = defaults;
+  const { discovery, scan, optimize, compare, encoding, output } = defaults;
   const formats = IMAGE_FORMATS.join(', ');
   const content = [
     '// Security: Touro runs this JavaScript with your permissions, even during scan.',
@@ -47,6 +47,14 @@ export async function writeStarterConfiguration(path) {
     '    // Successful conversions replace the original file.',
     `    // JPEG and WebP quality. Use an integer from ${qualityRange.min} to ${qualityRange.max}.`,
     `    quality: ${optimize.quality},`,
+    '  },',
+    '',
+    '  compare: {',
+    `    // Quality levels used without --qualities. Use distinct integers from ${qualityRange.min} to ${qualityRange.max}.`,
+    `    qualities: [${compare.qualities.join(', ')}],`,
+    '    // The default directory is beside the source image.',
+    '    // Other relative paths start at the working directory.',
+    `    outputDirectory: ${JSON.stringify(compare.outputDirectory)},`,
     '  },',
     '',
     '  encoding: {',

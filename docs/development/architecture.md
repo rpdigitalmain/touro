@@ -2,11 +2,13 @@
 
 ## CLI Execution Flow
 
-The npm launcher and the standalone executable share `src/run.js`. Commander dispatches `scan`, `info`, and `init` or runs the root optimization action with a directory argument. The CLI handles uncaught errors and chooses the process exit code.
+The npm launcher and the standalone executable share `src/run.js`. Commander dispatches `scan`, `compare`, `info`, and `init` or runs the root optimization action with a directory argument. The CLI handles uncaught errors and chooses the process exit code.
 
 Commands call the image modules for discovery and processing. The `scan` command reads file sizes during discovery. The batch optimizer discovers paths and formats, plans target paths, and processes images sequentially. Sharp reads directly from the source path and writes the encoded output into a staging directory beside the source. Publication uses an atomic rename for same-format output and an exclusive hard link for conversions.
 
 Presenters turn structured results and errors into terminal messages. The logger sends results to stdout and diagnostics to stderr. See [Features](../reference/features.md) for command behavior and supported formats.
+
+`compare` plans the quality variants for one source. It shares validation and encoding with optimization and creates a separate pipeline for each quality. Outputs are staged in the destination directory. The default mode publishes through exclusive hard links, while `--force` publishes through rename after rechecking the target. The comparison presenter consumes the successful variants and any failures.
 
 ## Configuration
 

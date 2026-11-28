@@ -1,46 +1,13 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, open, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdir, open, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
-import { afterAll, beforeAll, describe, it } from 'vitest';
+import { describe, it } from 'vitest';
 import sharp from 'sharp';
 import { createTemporaryDirectory } from '../shared/temporary-directory.js';
+import { createCliRunner } from './cli-runner.js';
 
-// Set CLI_EXE to a standalone executable (npm run build:exe) to test it instead.
-const exe = process.env.CLI_EXE ? resolve(process.env.CLI_EXE) : undefined;
-const cli = fileURLToPath(new URL('../../bin/touro.js', import.meta.url));
-let cacheHome;
-
-beforeAll(async () => {
-  if (exe) cacheHome = await mkdtemp(join(homedir(), '.touro-cli-test-'));
-});
-
-afterAll(async () => {
-  if (cacheHome) await rm(cacheHome, { recursive: true, force: true });
-});
-
-/** Runs the CLI in a child process, exactly as a user would. */
-function run(...args) {
-  return runIn(process.cwd(), ...args);
-}
-
-function runIn(cwd, ...args) {
-  const [command, argv] = exe ? [exe, args] : [process.execPath, [cli, ...args]];
-  const result = spawnSync(command, argv, {
-    cwd,
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      LOCALAPPDATA: cacheHome ?? join(cwd, '.cache'),
-      XDG_CACHE_HOME: cacheHome ?? join(cwd, '.cache'),
-    },
-  });
-  if (result.error) throw result.error;
-  return { code: result.status, stdout: result.stdout, stderr: result.stderr };
-}
+const { run, runIn } = createCliRunner();
 
 describe('cli', () => {
   it('prints the version', () => {
@@ -62,6 +29,7 @@ describe('cli', () => {
     assert.match(stdout, /\bscan\b/);
     assert.match(stdout, /^\s+info \[options\]/m);
     assert.match(stdout, /^\s+init\s+Create a project configuration file/m);
+    assert.match(stdout, /^\s+compare \[options\] <image>/m);
     assert.doesNotMatch(stdout, /^\s+(optimize|greet|hello) \[options\]/m);
   });
 

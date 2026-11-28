@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { lstat, readFile, readdir, writeFile } from 'node:fs/promises';
+import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { it } from 'vitest';
-import { replaceImage } from '../../src/images/replace.js';
+import { replaceImage, writeImageVariant } from '../../src/images/replace.js';
 import { validateImageHeader } from '../../src/images/header.js';
 import { BatchOptimizer } from '../../src/images/batch-optimizer.js';
 import { ImageSource } from '../../src/images/source.js';
@@ -63,6 +63,26 @@ it('preserves both paths and removes the temporary file when publication collide
   assert.deepEqual((await readdir(root)).sort(), ['cover.png', 'cover.webp']);
 });
 
+it('preserves a published variant and the source when another writer claims the next target', async (t) => {
+  const root = await realpath(await createTemporaryDirectory(t, 'touro-variant-output-'));
+  const source = join(root, 'cover.png');
+  const first = join(root, 'cover-q40.webp');
+  const second = join(root, 'cover-q80.webp');
+  await writeFile(source, 'original');
+  const original = await lstat(source, { bigint: true });
+  const destination = await lstat(root, { bigint: true });
+  await writeImageVariant(source, first, original, destination, (path) => writeFile(path, 'first variant'));
+  await assert.rejects(writeImageVariant(source, second, original, destination, async (path) => {
+    await writeFile(path, 'second variant');
+    await writeFile(second, 'claimed concurrently');
+  }), { code: IMAGE_ERROR.TARGET_EXISTS });
+
+  assert.equal(await readFile(source, 'utf8'), 'original');
+  assert.equal(await readFile(first, 'utf8'), 'first variant');
+  assert.equal(await readFile(second, 'utf8'), 'claimed concurrently');
+  assert.deepEqual((await readdir(root)).sort(), ['cover-q40.webp', 'cover-q80.webp', 'cover.png']);
+});
+
 it('keeps a source edited during encoding and cleans up the temporary file', async (t) => {
   const root = await createTemporaryDirectory(t, 'touro-image-replace-');
   const source = join(root, 'cover.png');
@@ -79,6 +99,26 @@ it('keeps a source edited during encoding and cleans up the temporary file', asy
   });
   assert.equal(await readFile(source, 'utf8'), 'updated content');
   assert.deepEqual(await readdir(root), ['cover.png']);
+});
+
+it('retains a forced target if writing a staged variant fails', async (t) => {
+  const root = await realpath(await createTemporaryDirectory(t, 'touro-variant-output-'));
+  const source = join(root, 'cover.png');
+  const target = join(root, 'cover-q40.webp');
+  await writeFile(source, 'original');
+  await writeFile(target, 'previous version');
+  const original = await lstat(source, { bigint: true });
+  const destination = await lstat(root, { bigint: true });
+
+  await assert.rejects(writeImageVariant(source, target, original, destination, async (temporary) => {
+    await writeFile(temporary, 'partial output');
+    assert.equal(await readFile(target, 'utf8'), 'previous version');
+    throw Object.assign(new Error('Write failed'), { code: 'ENOSPC' });
+  }, { force: true }), { code: 'ENOSPC' });
+
+  assert.equal(await readFile(source, 'utf8'), 'original');
+  assert.equal(await readFile(target, 'utf8'), 'previous version');
+  assert.deepEqual((await readdir(root)).sort(), ['cover-q40.webp', 'cover.png']);
 });
 
 it('plans a batch and aggregates results with an injected processor', async (t) => {

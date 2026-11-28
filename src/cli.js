@@ -30,7 +30,7 @@ function handleCliError(logger, error) {
     return EXIT_CODE.INVALID_USAGE;
   }
   if (error instanceof TouroError && error.code === PARTIAL_FAILURE) {
-    // The optimization report already presented each failure.
+    // The command report already presented each failure.
     return EXIT_CODE.FAILURE;
   }
   presentError(logger, error);

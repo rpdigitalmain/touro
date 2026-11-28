@@ -1,4 +1,3 @@
-import { lstat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { outputPathFor } from './formats.js';
 import { ImageSource } from './source.js';
@@ -7,16 +6,7 @@ import { IMAGE_STATUS } from '../constants/images.js';
 import { defaults } from '../config/configuration.js';
 import { TouroError } from '../errors/errors.js';
 import { IMAGE_ERROR, targetExistsError } from './errors.js';
-
-async function targetExists(path) {
-  try {
-    await lstat(path);
-    return true;
-  } catch (error) {
-    if (error.code === 'ENOENT') return false;
-    throw error;
-  }
-}
+import { targetExists } from './file-state.js';
 
 export class BatchOptimizer {
   #createProcessor;

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { PLATFORM } from '../constants/application.js';
 import { rethrowAfterCleanup, TouroError } from '../errors/errors.js';
 import { IMAGE_ERROR, targetExistsError } from './errors.js';
-import { checkSource, sameFile } from './file-state.js';
+import { checkSource, sameFile, statIfExists } from './file-state.js';
 
 async function checkSourcePath(source, original) {
   if (await realpath(dirname(source)) !== dirname(source)) {
@@ -15,7 +15,46 @@ async function checkSourcePath(source, original) {
 
 export async function replaceImage(source, target, original, encode) {
   await checkSourcePath(source, original);
-  const staging = await mkdtemp(join(dirname(source), '.touro-'));
+  return withStagedImage(dirname(source), encode, async (temporary, output) => {
+    if (source === target && output.size >= original.size) return null;
+    await publishImage(source, target, original, temporary, output);
+    return Number(output.size);
+  });
+}
+
+export async function checkVariantTarget(target, original) {
+  const current = await statIfExists(target);
+  if (current && (!current.isFile() || sameFile(current, original))) {
+    throw new TouroError(IMAGE_ERROR.UNSAFE_COMPARISON_TARGET, { context: { target } });
+  }
+}
+
+export async function writeImageVariant(source, target, original, destination, encode, { force = false } = {}) {
+  const directory = dirname(target);
+  const checkDestination = async () => {
+    const current = await lstat(directory, { bigint: true });
+    if (!current.isDirectory() || !sameFile(current, destination) || await realpath(directory) !== directory) {
+      throw new TouroError(IMAGE_ERROR.DESTINATION_CHANGED, { context: { target } });
+    }
+  };
+  await checkSourcePath(source, original);
+  await checkDestination();
+  return withStagedImage(directory, encode, async (temporary, output) => {
+    await syncImage(temporary, output, original);
+    await checkSourcePath(source, original);
+    await checkDestination();
+    if (force) {
+      await checkVariantTarget(target, original);
+      await rename(temporary, target);
+    } else {
+      await linkImage(temporary, target);
+    }
+    return Number(output.size);
+  });
+}
+
+async function withStagedImage(directory, encode, publish) {
+  const staging = await mkdtemp(join(directory, '.touro-'));
   const temporary = join(staging, 'output');
   const staged = await lstat(staging, { bigint: true });
   const cleanup = async () => {
@@ -29,10 +68,7 @@ export async function replaceImage(source, target, original, encode) {
     await encode(temporary);
     const output = await lstat(temporary, { bigint: true });
     if (!output.isFile()) throw new TouroError(IMAGE_ERROR.NOT_REGULAR, { context: { source: temporary } });
-    const converted = source !== target;
-    const unchanged = !converted && output.size >= original.size;
-    if (!unchanged) await publishImage(source, target, original, temporary, output);
-    finalSize = unchanged ? null : Number(output.size);
+    finalSize = await publish(temporary, output);
   } catch (cause) {
     await rethrowAfterCleanup(cause, cleanup);
   }
@@ -40,7 +76,7 @@ export async function replaceImage(source, target, original, encode) {
   return finalSize;
 }
 
-async function publishImage(source, target, original, temporary, output) {
+async function syncImage(temporary, output, original) {
   const flags = constants.O_RDWR | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
   const file = await open(temporary, flags);
   try {
@@ -51,19 +87,17 @@ async function publishImage(source, target, original, temporary, output) {
     await rethrowAfterCleanup(cause, () => file.close());
   }
   await file.close();
+}
+
+async function publishImage(source, target, original, temporary, output) {
+  await syncImage(temporary, output, original);
   await checkSourcePath(source, original);
   if (source === target) {
     await rename(temporary, source);
     return;
   }
 
-  // Publish the complete conversion atomically without replacing an existing path.
-  try {
-    await link(temporary, target);
-  } catch (error) {
-    if (error.code === 'EEXIST') throw targetExistsError(target, error);
-    throw error;
-  }
+  await linkImage(temporary, target);
   try {
     await checkSourcePath(source, original);
     await unlink(source);
@@ -75,5 +109,15 @@ async function publishImage(source, target, original, temporary, output) {
       });
       if (current && sameFile(current, output)) await unlink(target);
     });
+  }
+}
+
+async function linkImage(temporary, target) {
+  // Publish the complete image atomically without replacing an existing path.
+  try {
+    await link(temporary, target);
+  } catch (error) {
+    if (error.code === 'EEXIST') throw targetExistsError(target, error);
+    throw error;
   }
 }

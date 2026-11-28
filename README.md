@@ -64,6 +64,14 @@ touro scan --no-config ./assets
 touro --no-config ./assets
 ```
 
+Generate variants of one image to compare visually while preserving the original.
+
+```sh
+touro compare ./photo.png --format webp --qualities 40,60,80,90 --output-dir ./optimized
+```
+
+Run `touro compare --help` for the available options. By default, variants go into `.touro-compare` beside the source image.
+
 ---
 
 ## Project Configuration

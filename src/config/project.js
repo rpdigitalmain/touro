@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { INVALID_CONFIGURATION } from '../constants/application.js';
 import { IMAGE_FORMATS } from '../constants/images.js';
 import { TouroError } from '../errors/errors.js';
-import { CONFIGURATION_FILENAME, isQuality, pngCompressionRange, qualityRange } from './configuration.js';
+import { CONFIGURATION_FILENAME, isQuality, isQualityList, pngCompressionRange, qualityRange } from './configuration.js';
 
 // The standalone executable needs a filesystem-backed loader for external modules.
 const requireConfig = createRequire(import.meta.url);
@@ -25,6 +25,10 @@ const schema = {
     directory,
     format,
     quality: [isQuality, `an integer from ${qualityRange.min} to ${qualityRange.max}`],
+  },
+  compare: {
+    qualities: [isQualityList, `a non-empty array of distinct integers from ${qualityRange.min} to ${qualityRange.max}`],
+    outputDirectory: directory,
   },
   output: { verbose: boolean, json: boolean },
   discovery: { excludedDirectories: directoryNames, recursive: boolean },
