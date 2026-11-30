@@ -12,11 +12,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rpdigitalmain/touro.git"
+    "url": "git+https://github.com/rupasoftware/touro.git"
   },
-  "homepage": "https://github.com/rpdigitalmain/touro#readme",
+  "homepage": "https://github.com/rupasoftware/touro#readme",
   "bugs": {
-    "url": "https://github.com/rpdigitalmain/touro/issues"
+    "url": "https://github.com/rupasoftware/touro/issues"
   },
   "engines": {
     "node": "24.x || 26.x"
