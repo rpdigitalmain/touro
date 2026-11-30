@@ -1,9 +1,9 @@
 <p align="center">
   <img
-    src="https://pub-5cb1d207265c4c5484fbf2e19765e499.r2.dev/images/touro-banner.png"
-    alt="Touro Banner"
-    width="100%"
-  />
+      src="https://pub-5cb1d207265c4c5484fbf2e19765e499.r2.dev/images/touro-banner.png"
+      alt="Touro Banner"
+      width="100%"
+    />
 </p>
 
 <h1 align="center">Touro</h1>
@@ -16,8 +16,8 @@
   <img src="https://img.shields.io/badge/Node.js-24%20%7C%2026-339933?logo=node.js&logoColor=white" alt="Node.js 24 and 26" />
   <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20Windows-555555" alt="Linux and Windows" />
   <img src="https://img.shields.io/badge/type-CLI-222222" alt="CLI" />
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/rpdigitalmain/touro?color=blue" alt="License" /></a>
-  <a href="https://github.com/rpdigitalmain/touro/actions/workflows/ci.yml"><img src="https://github.com/rpdigitalmain/touro/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/rupasoftware/touro?color=blue" alt="License" /></a>
+  <a href="https://github.com/rupasoftware/touro/actions/workflows/ci.yml"><img src="https://github.com/rupasoftware/touro/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
 </p>
 
 <p align="center">
@@ -38,6 +38,7 @@ Touro optimizes JPEG, PNG, and WebP images directly in their original locations.
 - [Documentation](#documentation)
 - [Standalone Executables](#standalone-executables)
 - [Development](#development)
+- [License](#license)
 
 ---
 
@@ -169,8 +170,14 @@ CI runs CodeQL on pull requests and pushes to `main`. See [continuous integratio
 
 ---
 
+## License
+
+Touro is distributed under the [MIT License](LICENSE).
+
+---
+
 <p align="center">
   <strong>Touro</strong>
   <br />
-  <sub>Image Optimization CLI</sub>
+  <sub>Image Optimization CLI · Maintained by <a href="https://github.com/rupasoftware">RUPA Software</a></sub>
 </p>

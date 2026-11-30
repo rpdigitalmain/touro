@@ -15,7 +15,7 @@ For the publication dry run, set `<event-file>` to a JSON file with a tag ref, f
 
 ## Publish by pushing a tag
 
-The workflow publishes the package named in `package.json`, currently `@rpdigitalcode/touro`. Confirm that this package authorizes direct publishing from `rpdigitalmain/touro`, workflow `publish.yml`, and environment `npm`. A Trusted Publisher registered for the unscoped package `touro` authorizes a separate package. [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
+The workflow publishes the package named in `package.json`, currently `@rpdigitalcode/touro`. Confirm that this package authorizes direct publishing from `rupasoftware/touro`, workflow `publish.yml`, and environment `npm`. A Trusted Publisher registered for the unscoped package `touro` authorizes a separate package. [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
 
 After confirming that the version is available on npm, tag the release commit and push the tag. The workflow runs for tags starting with `v`.
 
